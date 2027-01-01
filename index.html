@@ -251,7 +251,7 @@
         <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/70 shadow-card flex flex-col">
           <div class="mb-3">
             <h2 class="text-base font-bold text-slate-900">카테고리별 연간 지출 비중</h2>
-            <p class="text-xs text-slate-500">2027년 누적 실제 지출 기준</p>
+            <p class="text-xs text-slate-500">2027년 누적 실제 지출 기준 (비중 내림차순 전체 표시)</p>
           </div>
           <div class="flex-1 flex flex-col items-center justify-center">
             <div id="donutChartContainer" class="w-full flex flex-col items-center"></div>
@@ -403,6 +403,9 @@
             <button onclick="copyPrevMonthBudget()" class="px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">
               전월 예산 복사
             </button>
+            <button onclick="openCopyFixedModal()" class="px-3 py-1.5 text-xs font-semibold rounded-xl border border-slate-800 bg-slate-800 text-white hover:bg-slate-700 transition">
+              전월 고정비 복사
+            </button>
             <button onclick="openDistributeModal()" class="px-3 py-1.5 text-xs font-semibold rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">
               연간 균등 배분
             </button>
@@ -507,7 +510,7 @@
                 <th class="py-2.5 px-3 font-semibold">메모</th>
                 <th class="py-2.5 px-3 font-semibold">결제수단</th>
                 <th class="py-2.5 px-3 font-semibold text-right">금액</th>
-                <th class="py-2.5 px-3 font-semibold text-center w-24">관리</th>
+                <th class="py-2.5 px-3 font-semibold text-center w-36">관리</th>
               </tr>
             </thead>
             <tbody id="expenseTableBody" class="divide-y divide-slate-100"></tbody>
@@ -612,6 +615,51 @@
     </div>
   </div>
 
+  <!-- 모달: 전월 고정비 일괄 복사·수정 -->
+  <div id="copyFixedModal" class="fixed inset-0 z-50 hidden bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="modal-enter bg-white rounded-2xl max-w-4xl w-full p-6 shadow-soft border border-slate-200 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 id="copyFixedModalTitle" class="text-base font-extrabold text-slate-900">전월 고정비 복사</h3>
+          <p class="text-xs text-slate-500 mt-0.5">복사할 항목을 선택하고 필요 시 일자·결제자·결제수단·금액·메모를 수정한 뒤 추가하세요.</p>
+        </div>
+        <button type="button" onclick="closeModal('copyFixedModal')" class="text-slate-400 hover:text-slate-700 text-lg font-bold">&times;</button>
+      </div>
+
+      <form onsubmit="applyCopyFixed(event)" class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
+          <label class="inline-flex items-center gap-2 font-bold text-slate-700 cursor-pointer">
+            <input id="copyFixedCheckAll" type="checkbox" checked onchange="toggleAllCopyFixed(this.checked)" class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+            <span>전체 선택</span>
+          </label>
+          <span id="copyFixedSelectedSummary" class="font-bold text-slate-700 tabular-nums">선택 0건 · 합계 ₩0</span>
+        </div>
+
+        <div class="max-h-96 overflow-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-left border-collapse text-xs min-w-[700px]">
+            <thead class="sticky top-0 bg-slate-50 z-10 border-b border-slate-200">
+              <tr class="text-slate-500">
+                <th class="py-2.5 px-3 font-semibold text-center w-12">선택</th>
+                <th class="py-2.5 px-3 font-semibold">카테고리</th>
+                <th class="py-2.5 px-3 font-semibold w-36">날짜</th>
+                <th class="py-2.5 px-3 font-semibold w-24">결제자</th>
+                <th class="py-2.5 px-3 font-semibold w-32">결제수단</th>
+                <th class="py-2.5 px-3 font-semibold w-32 text-right">금액</th>
+                <th class="py-2.5 px-3 font-semibold">메모</th>
+              </tr>
+            </thead>
+            <tbody id="copyFixedTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" onclick="closeModal('copyFixedModal')" class="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50">취소</button>
+          <button type="submit" class="px-4 py-2 text-xs font-bold rounded-xl bg-slate-800 text-white hover:bg-slate-700">선택 항목 복사 추가</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- 모달: 전체 카테고리 추가/수정 -->
   <div id="categoryModal" class="fixed inset-0 z-50 hidden bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="modal-enter bg-white rounded-2xl max-w-md w-full p-6 shadow-soft border border-slate-200">
@@ -700,7 +748,7 @@
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">종목명</label>
-          <input id="investmentName" required type="text" placeholder="예: S&P500 ETF, IRP 타겟데이트펀드" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
+          <input id="investmentName" required type="text" placeholder="예: S&amp;P500 ETF, IRP 타겟데이트펀드" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
@@ -743,16 +791,16 @@
     <div class="modal-enter bg-white rounded-2xl max-w-lg w-full p-6 shadow-soft border border-slate-200 space-y-4">
       <div class="flex items-center justify-between">
         <h3 class="text-base font-extrabold text-slate-900">데이터 백업 · 복원 · 초기화</h3>
-        <button onclick="closeModal('dataModal')" class="text-slate-400 hover:text-slate-700 text-lg font-bold">&times;</button>
+        <button type="button" onclick="closeModal('dataModal')" class="text-slate-400 hover:text-slate-700 text-lg font-bold">&times;</button>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        <button onclick="downloadJSON()" class="px-3.5 py-2.5 text-xs font-bold rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-left">
+        <button type="button" onclick="downloadJSON()" class="px-3.5 py-2.5 text-xs font-bold rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-left">
           JSON 백업 다운로드
         </button>
-        <button onclick="loadSampleData()" class="px-3.5 py-2.5 text-xs font-bold rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-left">
+        <button type="button" onclick="loadSampleData()" class="px-3.5 py-2.5 text-xs font-bold rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-left">
           샘플 데이터 불러오기
         </button>
-        <button onclick="resetAllData()" class="px-3.5 py-2.5 text-xs font-bold rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-left sm:col-span-2">
+        <button type="button" onclick="resetAllData()" class="px-3.5 py-2.5 text-xs font-bold rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-left sm:col-span-2">
           전체 데이터 초기화 (빈 가계부)
         </button>
       </div>
@@ -760,7 +808,7 @@
         <label class="block text-xs font-semibold text-slate-600 mb-1">JSON 복원 (백업 파일 내용 붙여넣기)</label>
         <textarea id="jsonRestoreArea" rows="5" placeholder='{"assets":[...],"investments":[...]}' class="w-full rounded-xl border border-slate-200 p-2.5 text-xs font-mono"></textarea>
         <div class="flex justify-end mt-2">
-          <button onclick="restoreJSON()" class="px-4 py-2 text-xs font-bold rounded-xl bg-slate-900 text-white hover:bg-slate-800">JSON 데이터 복원</button>
+          <button type="button" onclick="restoreJSON()" class="px-4 py-2 text-xs font-bold rounded-xl bg-slate-900 text-white hover:bg-slate-800">JSON 데이터 복원</button>
         </div>
       </div>
     </div>
@@ -774,7 +822,7 @@
           <h3 class="text-base font-extrabold text-slate-900">2027 월별 순자산 입력</h3>
           <p class="text-xs text-slate-500">각 월말 기준 순자산(KRW)을 입력하세요.</p>
         </div>
-        <button onclick="closeModal('netWorthModal')" class="text-slate-400 hover:text-slate-700 text-lg font-bold">&times;</button>
+        <button type="button" onclick="closeModal('netWorthModal')" class="text-slate-400 hover:text-slate-700 text-lg font-bold">&times;</button>
       </div>
       <form onsubmit="saveNetWorthHistory(event)" class="space-y-4">
         <div id="netWorthInputsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 max-h-72 overflow-y-auto pr-1"></div>
@@ -836,6 +884,10 @@
       pension: { label: '연금저축/IRP/ISA', color: '#6366f1' },
       bond: { label: '채권/RP', color: '#14b8a6' },
     };
+
+    const TAX_PAYMENTS = ['신용카드', '체크카드', '현금', '경기지역화폐', '페이머니', '계좌이체'];
+    const TAX_OWNERS = ['남편', '아내'];
+    const TAX_DEDUCTIBLE_PAYMENTS = ['신용카드', '체크카드', '현금', '경기지역화폐', '페이머니'];
 
     function createDefaultCategories() {
       return [
@@ -909,6 +961,9 @@
     }
 
     let state = createEmptyData();
+    let taxOwnerFilter = 'ALL';
+    let copyFixedDrafts = [];
+    let barHitBoxes = [];
 
     function getIncomeCategories() { return state.categories.filter(c => c.kind === 'income'); }
     function getExpenseCategories() { return state.categories.filter(c => c.kind === 'expense'); }
@@ -933,7 +988,7 @@
           : status === 'error'
             ? 'bg-rose-500'
             : 'bg-amber-400 animate-pulse';
-      ind.innerHTML = `<span class="w-2 h-2 rounded-full ${dot}"></span>${label}`;
+      ind.innerHTML = `<span class="w-2 h-2 rounded-full ${dot}"></span>${escapeHtml(label)}`;
     }
 
     function migrateState(rawObj) {
@@ -1040,8 +1095,23 @@
     const formatKRW = (n) => '₩' + Math.round(Number(n) || 0).toLocaleString('ko-KR');
     const uid = () => 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
 
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/[&<>"']/g, s => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      }[s]));
+    }
+
+    function escapeAttr(str) {
+      return String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+
     function showToast(message, type = 'success') {
       const container = document.getElementById('toastContainer');
+      if (!container) return;
       const el = document.createElement('div');
       const tone = type === 'error' ? 'bg-rose-600 text-white' : 'bg-slate-900 text-white';
       el.className = `modal-enter pointer-events-auto px-4 py-2.5 rounded-xl text-xs font-semibold shadow-soft ${tone}`;
@@ -1054,8 +1124,14 @@
       }, 2400);
     }
 
-    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
-    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.remove('hidden');
+    }
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('hidden');
+    }
 
     function switchView(view) {
       ['overview', 'monthly', 'categories'].forEach(v => {
@@ -1178,7 +1254,7 @@
       const catNames = BUCKET_CATEGORY_MAP[bucketId];
       if (!catNames) return null;
       const matchedIds = new Set(
-        state.categories.filter(c => c.kind === 'expense' && catNames.includes(c.name.trim())).map(c => c.id)
+        state.categories.filter(c => c.kind === 'expense' && catNames.includes((c.name || '').trim())).map(c => c.id)
       );
       let budget = 0;
       for (let m = 1; m <= 12; m++) matchedIds.forEach(cid => { budget += Number(state.budgets[m]?.[cid] || 0); });
@@ -1252,11 +1328,6 @@
       state.annualBuckets = state.annualBuckets.map(b => b.id === id ? { ...b, [field]: Math.max(0, Number(value || 0)) } : b);
       saveState(); renderAnnualBuckets(); showToast('연간 목적별 예산이 저장되었습니다.');
     }
-
-    let taxOwnerFilter = 'ALL';
-    const TAX_PAYMENTS = ['신용카드', '체크카드', '현금', '경기지역화폐', '페이머니', '계좌이체'];
-    const TAX_OWNERS = ['남편', '아내'];
-    const TAX_DEDUCTIBLE_PAYMENTS = ['신용카드', '체크카드', '현금', '경기지역화폐', '페이머니'];
 
     function setTaxOwnerFilter(owner) {
       taxOwnerFilter = owner;
@@ -1399,7 +1470,6 @@
       }).join('');
     }
 
-    let barHitBoxes = [];
     function drawMonthlyBarChart(m) {
       const canvas = document.getElementById('monthlyBarCanvas');
       if (!canvas) return;
@@ -1455,22 +1525,56 @@
 
     function drawCategoryDonutChart() {
       const container = document.getElementById('donutChartContainer');
+      if (!container) return;
       const expCats = getExpenseCategories();
       const totals = Object.fromEntries(expCats.map(c => [c.id, 0]));
       let grand = 0;
       state.expenses.filter(e => e.type !== 'income').forEach(e => {
-        if (totals[e.category] !== undefined) { totals[e.category] += Number(e.amount || 0); grand += Number(e.amount || 0); }
+        if (totals[e.category] !== undefined) {
+          totals[e.category] += Number(e.amount || 0);
+          grand += Number(e.amount || 0);
+        }
       });
-      if (grand <= 0) { container.innerHTML = `<div class="py-12 text-xs text-slate-400">지출 내역이 등록되면 비중이 표시됩니다.</div>`; return; }
+      if (grand <= 0) {
+        container.innerHTML = `<div class="py-12 text-xs text-slate-400">지출 내역이 등록되면 비중이 표시됩니다.</div>`;
+        return;
+      }
       const size = 176, r = 62, circ = 2 * Math.PI * r;
       let offset = 0;
-      const slices = expCats.filter(c => totals[c.id] > 0).map(c => {
-        const pct = totals[c.id] / grand, dash = pct * circ;
-        const svg = `<circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${c.color}" stroke-width="22" stroke-dasharray="${dash} ${circ}" stroke-dashoffset="${-offset}" transform="rotate(-90 ${size/2} ${size/2})" />`;
-        offset += dash;
-        return { ...c, pct, svg };
-      });
-      container.innerHTML = `<div class="relative flex items-center justify-center"><svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="#f1f5f9" stroke-width="22" />${slices.map(s => s.svg).join('')}</svg><div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none"><span class="text-[10px] font-semibold text-slate-400">연간 지출</span><span class="text-xs font-extrabold text-slate-900 tabular-nums">${Math.round(grand / 10000).toLocaleString()}만</span></div></div><div class="w-full mt-4 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">${slices.slice(0, 6).map(s => `<div class="flex items-center justify-between gap-1.5"><span class="flex items-center gap-1.5 truncate text-slate-600"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${s.color}"></span><span class="truncate">${escapeHtml(s.name)}</span></span><span class="font-bold tabular-nums text-slate-800">${(s.pct * 100).toFixed(0)}%</span></div>`).join('')}</div>`;
+      const slices = expCats
+        .filter(c => totals[c.id] > 0)
+        .sort((a, b) => totals[b.id] - totals[a.id])
+        .map(c => {
+          const pct = totals[c.id] / grand;
+          const dash = pct * circ;
+          const svg = `<circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${c.color}" stroke-width="22" stroke-dasharray="${dash} ${circ}" stroke-dashoffset="${-offset}" transform="rotate(-90 ${size/2} ${size/2})" />`;
+          offset += dash;
+          return { ...c, amount: totals[c.id], pct, svg };
+        });
+
+      container.innerHTML = `
+        <div class="relative flex items-center justify-center">
+          <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+            <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="#f1f5f9" stroke-width="22" />
+            ${slices.map(s => s.svg).join('')}
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+            <span class="text-[10px] font-semibold text-slate-400">연간 지출</span>
+            <span class="text-xs font-extrabold text-slate-900 tabular-nums">${Math.round(grand / 10000).toLocaleString()}만</span>
+          </div>
+        </div>
+        <div class="w-full mt-4 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+          ${slices.map(s => `
+            <div class="flex items-center justify-between gap-1.5">
+              <span class="flex items-center gap-1.5 truncate text-slate-600">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${s.color}"></span>
+                <span class="truncate">${escapeHtml(s.name)}</span>
+              </span>
+              <span class="font-bold tabular-nums text-slate-800">${(s.pct * 100).toFixed(1)}%</span>
+            </div>
+          `).join('')}
+        </div>
+      `;
     }
 
     function setTypeFilter(type) {
@@ -1555,7 +1659,10 @@
       tbody.innerHTML = filtered.map(e => {
         const cat = state.categories.find(c => c.id === e.category) || { name: '기타', color: '#64748b' };
         const isInc = e.type === 'income', owner = e.owner === '아내' ? '아내' : '남편';
-        return `<tr class="hover:bg-slate-50/80"><td class="py-2.5 px-3 text-xs tabular-nums text-slate-600 whitespace-nowrap">${e.date}</td><td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${isInc ? 'bg-sky-50 text-sky-700' : 'bg-emerald-50 text-emerald-700'}">${isInc ? '수입' : '지출'}</span></td><td class="py-2.5 px-3 whitespace-nowrap"><span class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800"><span class="w-2 h-2 rounded-full" style="background:${cat.color}"></span>${escapeHtml(cat.name)}</span><span class="text-xs text-slate-400 ml-1">· ${escapeHtml(e.subcategory || '-')}</span></td><td class="py-2.5 px-3 text-xs whitespace-nowrap">${isInc ? '<span class="text-slate-400">-</span>' : `<span class="px-1.5 py-0.5 rounded text-[11px] font-semibold ${e.costType === 'fixed' ? 'bg-slate-100 text-slate-700' : 'bg-amber-50 text-amber-700'}">${e.costType === 'fixed' ? '고정비' : '변동비'}</span>`}</td><td class="py-2.5 px-3 text-xs whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${owner === '남편' ? 'bg-blue-50 text-blue-700' : 'bg-pink-50 text-pink-700'}">${owner}</span></td><td class="py-2.5 px-3 text-slate-800">${escapeHtml(e.memo || '-')}</td><td class="py-2.5 px-3 text-xs text-slate-500 whitespace-nowrap">${e.payment}</td><td class="py-2.5 px-3 text-right font-bold tabular-nums whitespace-nowrap ${isInc ? 'text-sky-700' : 'text-slate-900'}">${isInc ? '+' : '-'}${formatKRW(e.amount)}</td><td class="py-2.5 px-3 text-center whitespace-nowrap"><button onclick="openEditEntryModal('${e.id}')" class="text-xs font-semibold text-slate-500 hover:text-slate-900 mr-1.5">수정</button><button onclick="deleteExpense('${e.id}')" class="text-xs font-semibold text-rose-500 hover:text-rose-700">삭제</button></td></tr>`;
+        const copyBtn = (!isInc && e.costType === 'fixed')
+          ? `<button type="button" onclick="copyFixedToNextMonth('${escapeAttr(e.id)}')" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 mr-1.5">다음달복사</button>`
+          : '';
+        return `<tr class="hover:bg-slate-50/80"><td class="py-2.5 px-3 text-xs tabular-nums text-slate-600 whitespace-nowrap">${escapeHtml(e.date)}</td><td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${isInc ? 'bg-sky-50 text-sky-700' : 'bg-emerald-50 text-emerald-700'}">${isInc ? '수입' : '지출'}</span></td><td class="py-2.5 px-3 whitespace-nowrap"><span class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800"><span class="w-2 h-2 rounded-full" style="background:${cat.color}"></span>${escapeHtml(cat.name)}</span><span class="text-xs text-slate-400 ml-1">· ${escapeHtml(e.subcategory || '-')}</span></td><td class="py-2.5 px-3 text-xs whitespace-nowrap">${isInc ? '<span class="text-slate-400">-</span>' : `<span class="px-1.5 py-0.5 rounded text-[11px] font-semibold ${e.costType === 'fixed' ? 'bg-slate-100 text-slate-700' : 'bg-amber-50 text-amber-700'}">${e.costType === 'fixed' ? '고정비' : '변동비'}</span>`}</td><td class="py-2.5 px-3 text-xs whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${owner === '남편' ? 'bg-blue-50 text-blue-700' : 'bg-pink-50 text-pink-700'}">${owner}</span></td><td class="py-2.5 px-3 text-slate-800">${escapeHtml(e.memo || '-')}</td><td class="py-2.5 px-3 text-xs text-slate-500 whitespace-nowrap">${escapeHtml(e.payment)}</td><td class="py-2.5 px-3 text-right font-bold tabular-nums whitespace-nowrap ${isInc ? 'text-sky-700' : 'text-slate-900'}">${isInc ? '+' : '-'}${formatKRW(e.amount)}</td><td class="py-2.5 px-3 text-center whitespace-nowrap">${copyBtn}<button type="button" onclick="openEditEntryModal('${escapeAttr(e.id)}')" class="text-xs font-semibold text-slate-500 hover:text-slate-900 mr-1.5">수정</button><button type="button" onclick="deleteExpense('${escapeAttr(e.id)}')" class="text-xs font-semibold text-rose-500 hover:text-rose-700">삭제</button></td></tr>`;
       }).join('');
     }
 
@@ -1641,11 +1748,169 @@
     function deleteExpense(id) { state.expenses = state.expenses.filter(e => e.id !== id); saveState(); renderMonthlyView(); showToast('내역이 삭제되었습니다.'); }
     function selectMonth(m) { state.selectedMonth = m; saveState(); renderMonthlyView(); }
     function updateCategoryBudget(catId, value) { state.budgets[state.selectedMonth][catId] = Math.max(0, Number(value || 0)); saveState(); renderMonthlyView(); showToast('예산이 저장되었습니다.'); }
+
     function copyPrevMonthBudget() {
       const m = state.selectedMonth;
       if (m === 1) { showToast('1월은 전월이 없습니다.', 'error'); return; }
       state.budgets[m] = { ...state.budgets[m - 1] }; saveState(); renderMonthlyView(); showToast(`${m - 1}월 예산을 복사했습니다.`);
     }
+
+    function getClampedDateForMonth(isoDate, targetMonth) {
+      const parts = (isoDate || `${TARGET_YEAR}-${String(targetMonth).padStart(2, '0')}-01`).split('-');
+      const day = Math.max(1, Number(parts[2] || 1));
+      const lastDay = new Date(TARGET_YEAR, targetMonth, 0).getDate();
+      return `${TARGET_YEAR}-${String(targetMonth).padStart(2, '0')}-${String(Math.min(day, lastDay)).padStart(2, '0')}`;
+    }
+
+    function openCopyFixedModal() {
+      const m = state.selectedMonth;
+      if (m === 1) { showToast('1월은 전월이 없습니다.', 'error'); return; }
+      const prevMonth = m - 1;
+      const prevFixed = state.expenses
+        .filter(e => e.type !== 'income' && e.costType === 'fixed' && Number((e.date || '').split('-')[1]) === prevMonth)
+        .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+
+      if (!prevFixed.length) {
+        showToast(`${prevMonth}월에 등록된 고정비 내역이 없습니다.`, 'error');
+        return;
+      }
+
+      copyFixedDrafts = prevFixed.map(e => ({
+        checked: true,
+        category: e.category,
+        subcategory: e.subcategory || '기타',
+        date: getClampedDateForMonth(e.date, m),
+        owner: e.owner === '아내' ? '아내' : '남편',
+        payment: TAX_PAYMENTS.includes(e.payment) ? e.payment : '계좌이체',
+        amount: Math.max(0, Number(e.amount || 0)),
+        memo: e.memo || '',
+      }));
+
+      document.getElementById('copyFixedModalTitle').textContent = `${prevMonth}월 고정비 → ${m}월 복사`;
+      document.getElementById('copyFixedCheckAll').checked = true;
+      renderCopyFixedRows();
+      openModal('copyFixedModal');
+    }
+
+    function renderCopyFixedRows() {
+      const tbody = document.getElementById('copyFixedTableBody');
+      if (!tbody) return;
+      tbody.innerHTML = copyFixedDrafts.map((d, idx) => {
+        const cat = state.categories.find(c => c.id === d.category) || { name: '기타', color: '#64748b' };
+        return `
+          <tr class="${d.checked ? 'bg-white' : 'bg-slate-50/60 opacity-60'}">
+            <td class="py-2 px-3 text-center">
+              <input type="checkbox" ${d.checked ? 'checked' : ''} onchange="updateCopyFixedDraft(${idx}, 'checked', this.checked)" class="w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer" />
+            </td>
+            <td class="py-2 px-3 whitespace-nowrap">
+              <span class="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background:${cat.color}"></span>
+                ${escapeHtml(cat.name)}
+              </span>
+              <div class="text-[10px] text-slate-400 mt-0.5">${escapeHtml(d.subcategory)}</div>
+            </td>
+            <td class="py-2 px-3">
+              <input type="date" value="${escapeHtml(d.date)}" onchange="updateCopyFixedDraft(${idx}, 'date', this.value)" class="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </td>
+            <td class="py-2 px-3">
+              <select onchange="updateCopyFixedDraft(${idx}, 'owner', this.value)" class="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="남편" ${d.owner === '남편' ? 'selected' : ''}>남편</option>
+                <option value="아내" ${d.owner === '아내' ? 'selected' : ''}>아내</option>
+              </select>
+            </td>
+            <td class="py-2 px-3">
+              <select onchange="updateCopyFixedDraft(${idx}, 'payment', this.value)" class="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                ${TAX_PAYMENTS.map(p => `<option value="${p}" ${d.payment === p ? 'selected' : ''}>${p}</option>`).join('')}
+              </select>
+            </td>
+            <td class="py-2 px-3">
+              <input type="number" min="0" step="any" value="${d.amount}" oninput="updateCopyFixedDraft(${idx}, 'amount', this.value)" class="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-right text-xs font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </td>
+            <td class="py-2 px-3">
+              <input type="text" value="${escapeHtml(d.memo)}" oninput="updateCopyFixedDraft(${idx}, 'memo', this.value)" placeholder="메모 입력" class="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </td>
+          </tr>
+        `;
+      }).join('');
+      updateCopyFixedSummary();
+    }
+
+    function updateCopyFixedDraft(idx, field, value) {
+      if (!copyFixedDrafts[idx]) return;
+      if (field === 'checked') {
+        copyFixedDrafts[idx].checked = Boolean(value);
+        document.getElementById('copyFixedCheckAll').checked = copyFixedDrafts.every(d => d.checked);
+        renderCopyFixedRows();
+        return;
+      }
+      if (field === 'amount') {
+        copyFixedDrafts[idx].amount = Math.max(0, Number(value || 0));
+        updateCopyFixedSummary();
+        return;
+      }
+      copyFixedDrafts[idx][field] = value;
+    }
+
+    function toggleAllCopyFixed(checked) {
+      copyFixedDrafts = copyFixedDrafts.map(d => ({ ...d, checked: Boolean(checked) }));
+      renderCopyFixedRows();
+    }
+
+    function updateCopyFixedSummary() {
+      const selected = copyFixedDrafts.filter(d => d.checked);
+      const sum = selected.reduce((s, d) => s + Number(d.amount || 0), 0);
+      const el = document.getElementById('copyFixedSelectedSummary');
+      if (el) el.textContent = `선택 ${selected.length}건 · 합계 ${formatKRW(sum)}`;
+    }
+
+    function applyCopyFixed(e) {
+      e.preventDefault();
+      const selected = copyFixedDrafts.filter(d => d.checked && Number(d.amount) > 0);
+      if (!selected.length) {
+        showToast('복사할 고정비 항목을 1건 이상 선택하세요. (금액 0원 초과)', 'error');
+        return;
+      }
+      const newEntries = selected.map(d => ({
+        id: uid(),
+        type: 'expense',
+        date: d.date || getClampedDateForMonth('', state.selectedMonth),
+        category: d.category,
+        subcategory: d.subcategory || '기타',
+        costType: 'fixed',
+        owner: d.owner === '아내' ? '아내' : '남편',
+        payment: d.payment || '계좌이체',
+        amount: Math.max(1, Number(d.amount || 0)),
+        memo: (d.memo || '').trim() || (state.categories.find(c => c.id === d.category)?.name || '고정비'),
+      }));
+      state.expenses = [...state.expenses, ...newEntries];
+      saveState();
+      closeModal('copyFixedModal');
+      renderMonthlyView();
+      showToast(`${state.selectedMonth}월에 고정비 ${newEntries.length}건이 복사 추가되었습니다.`);
+    }
+
+    function copyFixedToNextMonth(id) {
+      const item = state.expenses.find(e => e.id === id);
+      if (!item || item.type === 'income' || item.costType !== 'fixed') return;
+      const curMonth = Number((item.date || '').split('-')[1]) || state.selectedMonth;
+      if (curMonth >= 12) {
+        showToast('12월 내역은 다음 달이 없습니다.', 'error');
+        return;
+      }
+      const nextMonth = curMonth + 1;
+      const nextItem = {
+        ...item,
+        id: uid(),
+        date: getClampedDateForMonth(item.date, nextMonth),
+      };
+      state.expenses = [...state.expenses, nextItem];
+      state.selectedMonth = nextMonth;
+      saveState();
+      renderMonthlyView();
+      openEditEntryModal(nextItem.id);
+      showToast(`${nextMonth}월에 '${item.memo || item.subcategory}' 고정비를 복사했습니다. 필요 시 수정 후 저장하세요.`);
+    }
+
     function openDistributeModal() { openModal('distributeModal'); }
     function applyAnnualDistribute(e) {
       e.preventDefault();
@@ -1658,7 +1923,7 @@
     function renderCategoryManager() {
       document.getElementById('categoryManagerGrid').innerHTML = state.categories.map(cat => {
         const isIncome = cat.kind === 'income';
-        return `<div class="rounded-2xl border border-slate-200/80 bg-slate-50/40 p-4 flex flex-col gap-3"><div class="flex items-start justify-between gap-2"><div class="flex items-center gap-2 min-w-0"><span class="w-3 h-3 rounded-full shrink-0" style="background:${cat.color}"></span><h3 class="text-sm font-extrabold text-slate-900 truncate">${escapeHtml(cat.name)}</h3><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isIncome ? 'bg-sky-100 text-sky-700' : 'bg-indigo-100 text-indigo-700'}">${isIncome ? '수입' : '지출'}</span></div><div class="flex items-center gap-1.5 shrink-0 text-xs"><button onclick="openCategoryModal('${cat.id}')" class="text-slate-500 hover:text-slate-900 font-semibold">수정</button><button onclick="deleteCategory('${cat.id}')" class="text-rose-500 hover:text-rose-700 font-semibold">삭제</button></div></div>${!isIncome ? `<div class="flex items-center justify-between text-xs bg-white rounded-xl px-3 py-2 border border-slate-200/70"><span class="text-slate-600 font-medium">기본 비용구분</span><select onchange="toggleCategoryCostType('${cat.id}', this.value)" class="text-xs font-bold rounded-lg border border-slate-200 px-2 py-1 bg-slate-50"><option value="variable" ${cat.costType === 'variable' ? 'selected' : ''}>변동비</option><option value="fixed" ${cat.costType === 'fixed' ? 'selected' : ''}>고정비</option></select></div>` : ''}<div class="flex flex-wrap gap-1.5">${(cat.subcategories || []).map(sub => { const isFixed = (cat.subCostTypes?.[sub] || cat.costType || 'variable') === 'fixed'; return `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs bg-white border border-slate-200 text-slate-700"><span>${escapeHtml(sub)}</span>${!isIncome ? `<button type="button" onclick="toggleSubcategoryCostType('${cat.id}', '${escapeHtml(sub)}')" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold transition ${isFixed ? 'bg-slate-800 text-white' : 'bg-emerald-100 text-emerald-700'}">${isFixed ? '고정' : '변동'}</button>` : ''}<button type="button" onclick="deleteSubcategory('${cat.id}', '${escapeHtml(sub)}')" class="text-slate-400 hover:text-rose-600 font-bold leading-none ml-0.5">&times;</button></span>`; }).join('')}</div><form onsubmit="addSubcategory(event, '${cat.id}')" class="flex gap-1.5 mt-auto pt-1"><input type="text" required placeholder="세부카테고리 추가..." class="flex-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" /><button type="submit" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800">추가</button></form></div>`;
+        return `<div class="rounded-2xl border border-slate-200/80 bg-slate-50/40 p-4 flex flex-col gap-3"><div class="flex items-start justify-between gap-2"><div class="flex items-center gap-2 min-w-0"><span class="w-3 h-3 rounded-full shrink-0" style="background:${cat.color}"></span><h3 class="text-sm font-extrabold text-slate-900 truncate">${escapeHtml(cat.name)}</h3><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isIncome ? 'bg-sky-100 text-sky-700' : 'bg-indigo-100 text-indigo-700'}">${isIncome ? '수입' : '지출'}</span></div><div class="flex items-center gap-1.5 shrink-0 text-xs"><button type="button" onclick="openCategoryModal('${escapeAttr(cat.id)}')" class="text-slate-500 hover:text-slate-900 font-semibold">수정</button><button type="button" onclick="deleteCategory('${escapeAttr(cat.id)}')" class="text-rose-500 hover:text-rose-700 font-semibold">삭제</button></div></div>${!isIncome ? `<div class="flex items-center justify-between text-xs bg-white rounded-xl px-3 py-2 border border-slate-200/70"><span class="text-slate-600 font-medium">기본 비용구분</span><select onchange="toggleCategoryCostType('${escapeAttr(cat.id)}', this.value)" class="text-xs font-bold rounded-lg border border-slate-200 px-2 py-1 bg-slate-50"><option value="variable" ${cat.costType === 'variable' ? 'selected' : ''}>변동비</option><option value="fixed" ${cat.costType === 'fixed' ? 'selected' : ''}>고정비</option></select></div>` : ''}<div class="flex flex-wrap gap-1.5">${(cat.subcategories || []).map(sub => { const isFixed = (cat.subCostTypes?.[sub] || cat.costType || 'variable') === 'fixed'; return `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs bg-white border border-slate-200 text-slate-700"><span>${escapeHtml(sub)}</span>${!isIncome ? `<button type="button" onclick="toggleSubcategoryCostType('${escapeAttr(cat.id)}', '${escapeAttr(sub)}')" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold transition ${isFixed ? 'bg-slate-800 text-white' : 'bg-emerald-100 text-emerald-700'}">${isFixed ? '고정' : '변동'}</button>` : ''}<button type="button" onclick="deleteSubcategory('${escapeAttr(cat.id)}', '${escapeAttr(sub)}')" class="text-slate-400 hover:text-rose-600 font-bold leading-none ml-0.5">&times;</button></span>`; }).join('')}</div><form onsubmit="addSubcategory(event, '${escapeAttr(cat.id)}')" class="flex gap-1.5 mt-auto pt-1"><input type="text" required placeholder="세부카테고리 추가..." class="flex-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" /><button type="submit" class="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800">추가</button></form></div>`;
       }).join('');
     }
     function openCategoryModal(id = null) {
@@ -1751,7 +2016,6 @@
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\uFEFF' + [headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' }));
       a.download = '2027-v2-ledger.csv'; a.click();
     }
-    function escapeHtml(str) { return String(str).replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s])); }
 
     function drawNetWorthLineChart(m) {
       const canvas = document.getElementById('netWorthLineCanvas'); if (!canvas) return;
@@ -1787,7 +2051,7 @@
       if (!goals.length) { tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-xs text-slate-400">등록된 재무 목표가 없습니다.</td></tr>`; return; }
       tbody.innerHTML = goals.map(g => {
         const target = Number(g.targetAmount || 0), cur = Number(g.currentAmount || 0), short = Math.max(0, target - cur), ml = calcMonthsUntil(g.targetDate);
-        return `<tr class="hover:bg-slate-50/80"><td class="py-2.5 px-3 font-semibold">${escapeHtml(g.name)}</td><td class="py-2.5 px-3 text-right font-bold tabular-nums">${formatKRW(target)}</td><td class="py-2.5 px-3 text-right tabular-nums">${formatKRW(cur)}</td><td class="py-2.5 px-3 text-center text-xs">${g.targetDate || '-'}</td><td class="py-2.5 px-3 text-center text-xs">${ml}개월</td><td class="py-2.5 px-3 text-right font-bold text-indigo-700">${short === 0 ? '달성!' : formatKRW(ml > 0 ? short / ml : short)}</td><td class="py-2.5 px-3 text-center"><button onclick="openGoalModal('${g.id}')" class="text-xs mr-1.5">수정</button><button onclick="deleteGoal('${g.id}')" class="text-xs text-rose-500">삭제</button></td></tr>`;
+        return `<tr class="hover:bg-slate-50/80"><td class="py-2.5 px-3 font-semibold">${escapeHtml(g.name)}</td><td class="py-2.5 px-3 text-right font-bold tabular-nums">${formatKRW(target)}</td><td class="py-2.5 px-3 text-right tabular-nums">${formatKRW(cur)}</td><td class="py-2.5 px-3 text-center text-xs">${g.targetDate || '-'}</td><td class="py-2.5 px-3 text-center text-xs">${ml}개월</td><td class="py-2.5 px-3 text-right font-bold text-indigo-700">${short === 0 ? '달성!' : formatKRW(ml > 0 ? short / ml : short)}</td><td class="py-2.5 px-3 text-center"><button type="button" onclick="openGoalModal('${escapeAttr(g.id)}')" class="text-xs mr-1.5">수정</button><button type="button" onclick="deleteGoal('${escapeAttr(g.id)}')" class="text-xs text-rose-500">삭제</button></td></tr>`;
       }).join('');
     }
     function openGoalModal(id = null) {
